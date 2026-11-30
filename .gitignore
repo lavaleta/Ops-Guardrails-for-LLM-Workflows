@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local additions
+.env.local
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
