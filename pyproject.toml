@@ -1,0 +1,56 @@
+# Tooling configuration only.
+#
+# Runtime dependencies live in requirements.txt and dev-only ones in
+# requirements-dev.txt: the container image installs the former and nothing else,
+# and `pip install -e .` is deliberately not required to run this service.
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+# Every async test in this suite is a coroutine; no marker bookkeeping needed.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    "error::DeprecationWarning:app.*",
+    # Starlette's TestClient warns about httpx 1.x; we use httpx.ASGITransport.
+    "ignore::DeprecationWarning:fastapi.*",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "W",   # pycodestyle warnings
+    "I",   # import sorting
+    "N",   # pep8-naming
+    "UP",  # pyupgrade
+    "B",   # bugbear
+    "C4",  # comprehensions
+    "SIM", # simplify
+    "RUF", # ruff-specific
+    "PT",  # pytest style
+    "FURB",
+    "BLE", # blind except - flags swallowing errors
+    "ASYNC",
+    "TID", # tidy imports
+]
+ignore = [
+    "BLE001", # explicit, logged re-raises are the point of the retry executor
+    "N818",   # domain names read better than "NotFoundError", "PayloadTooLargeError"
+    "TID252", # the package imports its own modules relatively
+    "RUF001", # em dashes in log messages/documentation are intentional
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = [
+    "PT011", # broad pytest.raises(match=...) kept readable
+    "SIM117", # nested async with blocks are clearer than a megafunction
+]

@@ -1,0 +1,63 @@
+# Two containers: the API and the Redis it depends on.
+#
+#   docker compose up --build        # http://localhost:8000/docs
+#   docker compose down -v           # drops the queue as well
+#
+# STORE_BACKEND=redis is explicit (not "auto") so a Redis outage during boot
+# fails loudly instead of silently degrading to per-process memory.
+
+name: ops-guardrails
+
+services:
+  api:
+    build: .
+    image: ops-guardrails-llm:local
+    ports:
+      - "8000:8000"
+    environment:
+      ENVIRONMENT: docker
+      LOG_LEVEL: INFO
+      LOG_JSON: "true"
+      # The deterministic provider keeps the demo runnable without API keys.
+      LLM_PROVIDER: fake
+      LLM_TIMEOUT_SECONDS: "30"
+      ENABLE_FAULT_INJECTION: "true"
+      STORE_BACKEND: redis
+      REDIS_URL: redis://redis:6379/0
+      MAX_ATTEMPTS: "4"
+      BACKOFF_BASE_SECONDS: "0.2"
+      BACKOFF_MAX_SECONDS: "2"
+      IDEMPOTENCY_TTL_SECONDS: "86400"
+      JOB_TTL_SECONDS: "604800"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2).status == 200 else 1)
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # No persistence: the queue is operational state, not a system of record.
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
